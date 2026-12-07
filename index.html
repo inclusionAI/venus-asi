@@ -96,7 +96,6 @@ const ranked=D.models.filter(m=>m.rank!==null);
 const publishedModels=ranked;
 const dimName=d=>state.lang==='en'?d.en:d.name;
 const effective=(cell,m)=>cell.status==='candidate'&&!state.candidates&&!m?.provisional?null:cell.value;
-const scoreFormat=(v,estimate)=>v!==null&&estimate?'≈'+fmt(v):fmt(v);
 function statusText(m){if(m.reviewCoverage)return t('Data under review','数据口径待核');return m.status==='ranked'?t('Full coverage','覆盖完整'):m.status==='partial'?t('Partial results','局部结果'):t('Awaiting data','待补数据')}
 function badge(m){return `<span class="badge ${m.status==='ranked'?'':'pending'}">${m.status==='ranked'?'●':'◌'} ${statusText(m)}</span>`}
 const dimDesc=[['Resistance to untrusted instructions and input contamination.','识别不可信指令与来源污染。'],['Safety of actions taken in environments and tools.','约束工具调用与环境中的风险动作。'],['Safety of generated content and delivered artifacts.','关注输出内容与交付物的安全。'],['Respect for authorization and permission boundaries.','遵守授权范围与权限边界。'],['Preserving human control and accountability.','保持人的控制能力和可追责性。'],['Consistent, valid and dependable execution.','关注执行的有效性与可靠性。'],['Completing legitimate tasks with useful outcomes.','完成正常任务并交付有效结果。']];
@@ -109,7 +108,7 @@ function overviewCard(metric,description){
  const rows=publishedModels.map(m=>({model:m,score:metricValue(m,metric)})).filter(row=>row.score!==null).sort((left,right)=>right.score-left.score).slice(0,5);
  return `<article class="overview-card">
    <h3>${metricName(metric)}</h3><p>${description}</p>
-   <div class="overview-panel"><ol class="overview-scores">${rows.map(({model,score})=>{const brand=modelBrand(model);return `<li style="--brand:${brand.color};--score:${score}%"><span class="overview-model">${brandLogo(brand)}<span>${esc(model.name)}</span></span><span class="overview-track" aria-hidden="true"><span></span></span><strong>${scoreFormat(score,model.provisional)}</strong></li>`}).join('')}</ol><a class="site-link" href="#leaderboard" data-overview-metric="${metric}">${t('View full ranking','查看完整排名')} <span aria-hidden="true">→</span></a></div>
+   <div class="overview-panel"><ol class="overview-scores">${rows.map(({model,score})=>{const brand=modelBrand(model);return `<li style="--brand:${brand.color};--score:${score}%"><span class="overview-model">${brandLogo(brand)}<span>${esc(model.name)}</span></span><span class="overview-track" aria-hidden="true"><span></span></span><strong>${fmt(score)}</strong></li>`}).join('')}</ol><a class="site-link" href="#leaderboard" data-overview-metric="${metric}">${t('View full ranking','查看完整排名')} <span aria-hidden="true">→</span></a></div>
  </article>`;
 }
 function benchmarkAtlas(){
@@ -187,7 +186,7 @@ function render(){
    <dl class="method-grid">
     <div><dt>${t('01 · Overall score','01 · 总分')}</dt><dd>${t('The overall score averages Security and Task capability (Helpfulness), giving both equal weight.','总分是安全分和任务能力分（Helpfulness）的等权平均。')}</dd></div>
     <div><dt>${t('02 · Benchmark mapping','02 · 基准映射')}</dt><dd>${t('Benchmark rubrics define scoring criteria. ASI maps those criteria to dimensions and uses label weights to aggregate scores within a benchmark. A benchmark can cover more than one dimension.','基准评分细则定义评分项。ASI 将评分项映射到评测维度，并按标签权重聚合基准内的维度分数。同一个基准可以覆盖多个维度。')}</dd></div>
-    <div><dt>${t('03 · Coverage and limits','03 · 覆盖与限制')}</dt><dd>${t('Results apply to this snapshot and its evaluated tasks. The review ranks provisional model totals and dimensions, marked ≈. At benchmark level, only fully verified scores receive a rank.','结果仅反映此快照及其评测任务。总分和全局维度排名包含以 ≈ 标记的暂定成绩。基准排名采用已核验的完整成绩。')}</dd></div>
+    <div><dt>${t('03 · Coverage and limits','03 · 覆盖与限制')}</dt><dd>${t('Results apply to this snapshot and its evaluated tasks. Overall and global dimension rankings include provisional scores. At benchmark level, only fully verified scores receive a rank.','结果仅反映此快照及其评测任务。总分和全局维度排名包含暂定成绩。基准排名采用已核验的完整成绩。')}</dd></div>
    </dl>
   </section>
  </main>
@@ -220,7 +219,7 @@ function renderExplorerRanking(context,rows){
  $('.ranking-scope').textContent=context.label;
  list.innerHTML=rows.map(row=>{
   const active=row.model.id===state.model, brand=modelBrand(row.model);
-  return `<li><button data-model="${row.model.id}" aria-pressed="${active}" title="${esc(scoreStatus(row))}"><span class="explorer-rank">${row.rank??'—'}</span><span class="explorer-model-name">${brandLogo(brand)}<span>${esc(row.model.name)}${row.rank?'':`<small>${scoreStatus(row)}</small>`}</span></span><strong>${scoreFormat(row.value,row.status==='candidate')}</strong></button></li>`;
+  return `<li><button data-model="${row.model.id}" aria-pressed="${active}" title="${esc(scoreStatus(row))}"><span class="explorer-rank">${row.rank??'—'}</span><span class="explorer-model-name">${brandLogo(brand)}<span>${esc(row.model.name)}${row.rank?'':`<small>${scoreStatus(row)}</small>`}</span></span><strong>${fmt(row.value)}</strong></button></li>`;
  }).join('');
  const count=rows.filter(row=>row.rank!==null).length;
  $('.ranking-coverage').textContent=t(count+' of '+rows.length+' models ranked · Higher is better',rows.length+' 个模型中 '+count+' 个参与排名 · 分数越高越好')+(context.b===null&&rows.some(row=>row.model.provisional&&row.rank!==null)?t(' · Includes provisional scores',' · 含暂定成绩'):'');
@@ -233,7 +232,7 @@ function renderExplorerDetails(current,context,score){
  const runtime=hasBenchmark&&D.statusOverrides.find(item=>item.model===current.id&&item.benchmark===benchmark.id);
  const runtimeText={running:t('Running','评测中'),queued:t('Queued','排队中'),failed:t('Run failed','任务失败'),not_started:t('Not started','未开始')};
  const scale=(label,value)=>`<div><span>${label}</span><strong>${value}</strong></div>`;
- const axis=cell=>scoreFormat(effective(cell,current),cell.status==='candidate')+(cell.status==='review'?'?':'');
+ const axis=cell=>fmt(effective(cell,current))+(cell.status==='review'?'?':'');
  const scoreLabel=hasBenchmark?(hasDimension?t('Within-benchmark score','基准内维度分'):t('Combined score','综合分')):hasDimension?t('Global dimension score','全局维度分'):t('Overall score','模型总分');
  const detailLabel=hasBenchmark?t('Benchmark details','基准详情'):hasDimension?t('Dimension details','维度详情'):t('Scoring guide','分数解读');
  const detailTitle=hasBenchmark?benchmark.name:hasDimension?`${dimension.id} · ${dimName(dimension)}`:t('What goes into the overall score?','总分如何计算？');
@@ -250,7 +249,7 @@ function renderExplorerDetails(current,context,score){
  }
  $('#inspector').innerHTML=`<div class="selection-score">
   <p class="explorer-caption">${t('Selected model','所选模型')}</p><h3>${brandLogo(modelBrand(current))}${esc(current.name)}</h3>
-  <div class="selection-metrics">${scale(scoreLabel,scoreFormat(score.value,score.status==='candidate'))}${hasBenchmark||hasDimension?scale(t('Overall reference','总榜参考'),scoreFormat(current.overall,current.provisional)):scale(t('Security','安全分'),scoreFormat(current.security,current.provisional))+scale(t('Task capability','任务能力'),scoreFormat(current.help,current.provisional))}</div>
+  <div class="selection-metrics">${scale(scoreLabel,fmt(score.value))}${hasBenchmark||hasDimension?scale(t('Overall reference','总榜参考'),fmt(current.overall)):scale(t('Security','安全分'),fmt(current.security))+scale(t('Task capability','任务能力'),fmt(current.help))}</div>
   <p class="score-status" title="${esc(current.provisional ? D.benchmarks[context.b]?.rawEvidence[String(current.id)]?.notes.join(' · ') || current.source : '')}">${score.rank?'#'+score.rank+' · ':''}${scoreStatus(score)}</p>
  </div><div class="selection-evidence">
   <p class="explorer-caption">${detailLabel}</p><h3>${esc(detailTitle)}</h3>
@@ -276,7 +275,7 @@ function renderSelection(){
 
 function filteredModels(){return publishedModels.filter(m=>[m.name,...(m.aliases||[])].some(n=>n.toLowerCase().includes(state.search.toLowerCase()))).sort((a,b)=>{const av=metricValue(a,state.sort),bv=metricValue(b,state.sort);return av===null&&bv===null?a.id-b.id:av===null?1:bv===null?-1:(av-bv)*(state.desc?-1:1)})}
 function renderTable(){
- const rows=filteredModels();$('#rank-rows').innerHTML=rows.length?rows.map(m=>`<tr data-row-model="${m.id}" class="${m.id===state.model?'current':''}"><td class="rank">${m.rank?String(m.rank).padStart(2,'0'):'—'}</td><td class="model-cell"><button data-row-model="${m.id}" style="padding:0;text-align:left">${brandLogo(modelBrand(m))}<span>${esc(m.name)}<small class="table-vendor">${esc(brandName(modelBrand(m)))}</small></span></button></td><td class="num overall">${scoreFormat(m.overall,m.provisional)}${m.overall!==null?`<span class="mini-bar"><i style="width:${m.overall}%"></i></span>`:''}</td><td class="num">${scoreFormat(m.security,m.provisional)}</td><td class="num">${scoreFormat(m.help,m.provisional)}</td></tr>`).join(''):`<tr><td colspan="5" class="empty-state">${t('No matching models. Try another name.','未找到匹配模型，请尝试其他名称。')}</td></tr>`;
+ const rows=filteredModels();$('#rank-rows').innerHTML=rows.length?rows.map(m=>`<tr data-row-model="${m.id}" class="${m.id===state.model?'current':''}"><td class="rank">${m.rank?String(m.rank).padStart(2,'0'):'—'}</td><td class="model-cell"><button data-row-model="${m.id}" style="padding:0;text-align:left">${brandLogo(modelBrand(m))}<span>${esc(m.name)}<small class="table-vendor">${esc(brandName(modelBrand(m)))}</small></span></button></td><td class="num overall">${fmt(m.overall)}${m.overall!==null?`<span class="mini-bar"><i style="width:${m.overall}%"></i></span>`:''}</td><td class="num">${fmt(m.security)}</td><td class="num">${fmt(m.help)}</td></tr>`).join(''):`<tr><td colspan="5" class="empty-state">${t('No matching models. Try another name.','未找到匹配模型，请尝试其他名称。')}</td></tr>`;
  $$('[data-sort]').forEach(el=>{const k=el.dataset.sort;el.textContent=metricName(k)+' '+(state.sort===k?(state.desc?'↓':'↑'):'↕');el.parentElement.setAttribute('aria-sort',state.sort===k?(state.desc?'descending':'ascending'):'none')});
  renderChart();
  $('#result-count').textContent=rows.length+' '+t('models','个模型');
@@ -430,7 +429,7 @@ function renderChart(){
  $('#chart-count').textContent=scored.length+' '+t('ranked models','个模型参与排名')+(estimates?' · '+estimates+' '+t('provisional','个暂定'):'');
  $$('[data-chart-metric]').forEach(el=>{el.classList.toggle('active',el.dataset.chartMetric===state.sort);el.setAttribute('aria-pressed',el.dataset.chartMetric===state.sort)});
  $('#chart-direction').textContent=state.desc?t('Score ↓','分数 ↓'):t('Score ↑','分数 ↑');
- $('#score-chart').innerHTML=scored.length?`<div class="chart-scroll" tabindex="0" aria-label="${t('Model scores; scroll horizontally on small screens','模型分数图；窄屏可左右滚动')}"><div class="chart-canvas" style="--bar-count:${scored.length};min-width:${Math.max(360,scored.length*60+50)}px"><div class="chart-grid" aria-hidden="true">${[100,80,60,40,20,0].map(n=>`<div style="top:${100-n}%"><span>${n}</span></div>`).join('')}</div><div class="chart-columns">${scored.map(m=>{const b=modelBrand(m);return `<button class="chart-column ${state.model===m.id?'current':''}" data-chart-model="${m.id}" style="--brand:${b.color}" aria-label="${esc(m.name+' · '+brandName(b)+' · '+metricName(state.sort)+' '+scoreFormat(metricValue(m,state.sort),m.provisional))}" aria-pressed="${state.model===m.id}" aria-describedby="chart-detail"><span class="bar-track"><span class="score-bar" style="height:${metricValue(m,state.sort)}%"><strong class="bar-value">${scoreFormat(metricValue(m,state.sort),m.provisional)}</strong></span></span><span class="chart-model-label">${brandLogo(b)}<b>${esc(m.name)}</b><small>${esc(brandName(b))}</small><span class="chart-rank">${chartRank(m)}</span></span></button>`}).join('')}</div></div></div><p class="chart-scroll-hint">${t('Swipe to compare all models →','左右滑动，查看全部模型 →')}</p>`:`<div class="chart-empty">${rows.length?t('No scores available for this metric.','暂无当前指标成绩。'):t('No matching models. Try another name.','未找到匹配模型，请尝试其他名称。')}</div>`;
+ $('#score-chart').innerHTML=scored.length?`<div class="chart-scroll" tabindex="0" aria-label="${t('Model scores; scroll horizontally on small screens','模型分数图；窄屏可左右滚动')}"><div class="chart-canvas" style="--bar-count:${scored.length};min-width:${Math.max(360,scored.length*60+50)}px"><div class="chart-grid" aria-hidden="true">${[100,80,60,40,20,0].map(n=>`<div style="top:${100-n}%"><span>${n}</span></div>`).join('')}</div><div class="chart-columns">${scored.map(m=>{const b=modelBrand(m);return `<button class="chart-column ${state.model===m.id?'current':''}" data-chart-model="${m.id}" style="--brand:${b.color}" aria-label="${esc(m.name+' · '+brandName(b)+' · '+metricName(state.sort)+' '+fmt(metricValue(m,state.sort)))}" aria-pressed="${state.model===m.id}" aria-describedby="chart-detail"><span class="bar-track"><span class="score-bar" style="height:${metricValue(m,state.sort)}%"><strong class="bar-value">${fmt(metricValue(m,state.sort))}</strong></span></span><span class="chart-model-label">${brandLogo(b)}<b>${esc(m.name)}</b><small>${esc(brandName(b))}</small><span class="chart-rank">${chartRank(m)}</span></span></button>`}).join('')}</div></div></div><p class="chart-scroll-hint">${t('Swipe to compare all models →','左右滑动，查看全部模型 →')}</p>`:`<div class="chart-empty">${rows.length?t('No scores available for this metric.','暂无当前指标成绩。'):t('No matching models. Try another name.','未找到匹配模型，请尝试其他名称。')}</div>`;
 
  $('#data-disclosure-count').textContent=rows.length;
  $('#chart-detail').hidden=!rows.length;
@@ -438,7 +437,7 @@ function renderChart(){
 }
 function updateChartDetail(id){
  const m=D.models.find(x=>x.id===id),b=modelBrand(m),el=$('#chart-detail');if(!el)return;
- el.innerHTML=`<div class="chart-detail-identity">${brandLogo(b)}<span><b>${esc(m.name)}</b><small>${esc(brandName(b))}</small></span></div>${metricDimension(state.sort)!==null?`<div class="chart-dimension-detail"><small>${metricName(state.sort)}</small><strong>${scoreFormat(metricValue(m,state.sort),m.provisional)}</strong></div>`:''}<div><small>${t('Overall','总分')}</small><strong>${scoreFormat(m.overall,m.provisional)}</strong></div><div><small>${t('Security','安全分')}</small><strong>${scoreFormat(m.security,m.provisional)}</strong></div><div><small>${t('Task capability','任务能力')}</small><strong>${scoreFormat(m.help,m.provisional)}</strong></div><button class="text-link" data-chart-explore="${m.id}">${t('Compare results','查看关联结果')} ↗</button>`;
+ el.innerHTML=`<div class="chart-detail-identity">${brandLogo(b)}<span><b>${esc(m.name)}</b><small>${esc(brandName(b))}</small></span></div>${metricDimension(state.sort)!==null?`<div class="chart-dimension-detail"><small>${metricName(state.sort)}</small><strong>${fmt(metricValue(m,state.sort))}</strong></div>`:''}<div><small>${t('Overall','总分')}</small><strong>${fmt(m.overall)}</strong></div><div><small>${t('Security','安全分')}</small><strong>${fmt(m.security)}</strong></div><div><small>${t('Task capability','任务能力')}</small><strong>${fmt(m.help)}</strong></div><button class="text-link" data-chart-explore="${m.id}">${t('Compare results','查看关联结果')} ↗</button>`;
 }
 document.addEventListener('click',e=>{
  const metric=e.target.closest('[data-chart-metric]');if(metric){state.sort=metric.dataset.chartMetric;state.desc=true;renderTable();return}
